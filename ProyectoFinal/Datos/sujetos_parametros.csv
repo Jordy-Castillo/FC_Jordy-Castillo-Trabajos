@@ -1,0 +1,13 @@
+nombre,clase,m (kg),h (m),Cd0,Cd0_min,Cd0_max,A (m2),A_min,A_max,P0 (W),Pcp (W),tauP (s),mu,vcanon (m/s),fuente,version
+Usain Bolt,Erguido,"95,00","1,96","1,10","1,00","1,20","0,62","0,57","0,68","2619,50",0,"20,00","1,20","12,42",IAAF / Du Bois / Calibracion,Real (Berlin 2009)
+Florence Joyner,Erguido,"57,00","1,70","1,10","1,00","1,20","0,45","0,42","0,50","1600,00",0,"20,00","1,20","10,86",IAAF / Du Bois / Calibracion,Real (Indianapolis 1988)
+Guepardo,Cuadrupedo,"49,50","1,95","0,35","0,30","0,40","0,17","0,14","0,20","3500,00",0,"12,00","2,50","29,72",Wilson et al. 2013 / Meeh / Calibracion,Real (Acinonyx jubatus)
+Berrendo,Cuadrupedo,"52,00","1,40","0,35","0,30","0,40","0,17","0,14","0,21","2500,00",0,"120,00","2,00","26,81",Lindstedt et al. 1991 / Meeh / Calibracion,Real (Antilocapra Americana)
+Flash,Postura Aerodinamica,"88,00","1,83","0,60","0,50","0,70","0,46","0,38","0,50","4,46E+24","4,46E+24","0,00E+00","1,00","299444444,44",Ficha canonica / Du Bois / Supuesto mu=1,Barry Allen (Comics)
+Sonic,Esferica,"35,00","1,00","0,48","0,40","0,55","0,24","0,13","0,35","2,17E+08","2,17E+08","0,00E+00","1,00","1472,22",Ficha canonica / Du Bois / Supuesto mu=1,Sonic unleashed
+Dash Parr,Postura Aerodinamica,"27,00","1,22","0,60","0,50","0,70","0,21","0,17","0,23","4,61E+04","4,61E+04","0,00E+00","1,00","84,72",Ficha canonica / Du Bois / Supuesto mu=1,Pelicula Animada
+Chuck,Bipedo,"21,50","1,20","0,53","0,40","0,65","0,22","0,15","0,28","1,07E+09","1,07E+09","0,00E+00","1,00","2527,78",Ficha canonica / Similitud / Supuesto Cd0=0.50,Pelicula Animada
+Quicksilver,Postura Aerodinamica,"79,40","1,83","0,60","0,50","0,70","0,44","0,36","0,48","6,42E+09","6,42E+09","0,00E+00","1,00","3430,00",Ficha canonica / Du Bois / Supuesto mu=1,Tierra 616 (Comics)
+A-Train,Erguido,"83,91","1,84","1,10","1,00","1,20","0,56","0,52","0,62","3,31E+07","3,31E+07","0,00E+00","1,00","446,94",Ficha canonica / Du Bois / Supuesto mu=1,Comics
+XLR8,Bipedo,"48,00","1,45","0,58","0,45","0,70","0,32","0,22","0,41","1,16E+06","1,16E+06","0,00E+00","1,00","222,22",Ficha canonica / Similitud / Supuesto Cd0=0.55,Serie Animada
+Correcaminos,Bipedo,"37,00","0,98","0,48","0,35","0,60","0,14","0,10","0,19","7,06E+04","7,06E+04","0,00E+00","1,00","123,06",Ficha canonica / Similitud / Supuesto Cd0=0.45,Serie Animada
