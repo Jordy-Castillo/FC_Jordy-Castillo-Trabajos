@@ -1,0 +1,497 @@
+\documentclass[aps,prl,reprint,onecolumn,superscriptaddress,nofootinbib]{revtex4-2}
+
+% Paquetes esenciales (SIN float, capt-of ni dblfloatfix)
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{float}
+\hypersetup{
+    hidelinks,
+    pdfborder={0 0 0}}
+
+% Límites nativos para permitir figuras grandes arriba
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setlength{\parskip}{0pt}
+
+\makeatletter
+\def\Dated@name{}
+\makeatother
+
+\begin{document}
+
+% --- ENCABEZADO ---
+\title{Caracterización Dinamica y Aerodinamica de Corredores Reales y Ficticios: Efecto de Geometria y Viento en Velocidades Terrestres}
+
+\author{Jordy Castillo Jordán}
+\affiliation{Departamento de Física, Universidad del Valle, 760032 Cali, Colombia}
+
+\date{10 de Diciembre de 2026}
+
+% --- ABSTRACT ---
+\begin{abstract}
+Se estudió el comportamiento físico de doce corredores (cuatro reales y ocho ficticios) para determinar cómo la geometría corporal, el viento, la fatiga y la tracción afectan su rendimiento y capacidad de alcanzar Mach~1. Para ello se planteó un modelo matemático de tres ecuaciones diferenciales acopladas que describen posición, velocidad y energía anaeróbica, incluyendo arrastre aerodinámico cuadrático, viento, decaimiento exponencial de potencia y corrección transónica. El modelo se implementó en Fortran e integró con Python mediante F2PY, utilizando Euler explícito, Runge-Kutta de cuarto orden (RK4), bisección e interpolación lineal. Al reducir $C_dA$ de $0.671$ a $0.113\,\mathrm{m^2}$, la velocidad terminal teórica aumenta de $15.1$ a $27.4\,\mathrm{m/s}$. En $1000\,\mathrm{m}$, la fatiga incrementa los tiempos de Bolt y Griffith Joyner en $90.51\%$ y $111.47\%$, respectivamente.  En la Verificación del modelo se encontró órdenes de convergencia cercanos al 1 para el método de Euler y 4 para el RK4, aprobando nueve pruebas automatizadas. No se logró alcanzar Mach ~1 para ningún sujeto, debido a que las demandas de potencia y adherencia sobrepasan los límites establecidos para este escenario.
+
+\end{abstract}
+
+\maketitle 
+
+
+% ---------------------------------------------%
+% --------------- INTRODUCCION ---------------------%
+\vspace{1.2em}
+\noindent{\large\textbf{1. INTRODUCCIÓN}}
+\vspace{0.5em}
+
+El estudio del movimiento de cuerpos a alta velocidad tiene relevancia en diferentes áreas del conocimiento como la Mecánica Clásica, Biomecánica Deportiva y Aerodinámica, debido a que permite comprender cómo las características físicas de un cuerpo limitan su capacidad de desplazamiento. Desde el desarrollo de la teoría física sobre la carrera de velocistas se ha intentado dar respuesta a este tipo de interrogantes teniendo en cuenta factores como la potencia disponible, la fricción con el suelo y la resistencia del aire que afectan el rendimiento de seres vivos \cite{keller1973,pugh1971,mureika2001}. Este problema resulta de interés para  la divulgación científica y la cultura popular, donde se compara frecuentemente los límites biológicos de atletas y animales terrestres con las velocidades atribuidas a personajes ficticios, algunas de las cuales superan ampliamente cualquier
+velocidad registrada en la realidad. Al analizar a estos sujetos desde una perspectiva común basada en las leyes de la física podemos identificar las limitaciones que tienen estos movimientos y distinguir aquellas que vienen dadas por la capacidad de generación de propulsión frente a otras que están determinadas por las leyes de la mecánica y su interacción con el aire \cite{anderson2017,hoerner1965}.
+
+Sin embargo, modelar a un corredor como una partícula que simplemente acelera no representa adecuadamente las condiciones físicas de una carrera. En primer lugar, la fuerza propulsora está limitada por la fricción con el suelo. Si tratamos de calcularla utilizando la potencia mecánica disponible podemos encontrar una relación entre la fuerza y la velocidad. Sin embargo esto no se puede hacer directamente cuando el cuerpo parte del reposo, pues llegaríamos a un valor infinito de la fuerza. En nuestra realidad, el impulso inicial depende de la fricción estática entre el apoyo y la superficie, que establece una fuerza máxima de tracción y evita que el sujeto pueda empujar indefinidamente sin deslizarse \cite{keller1973,mureika2001}. Además, ningún organismo puede mantener su potencia máxima de manera indefinida debido al agotamiento de sus reservas energéticas y a la disminución progresiva de su capacidad de generación de fuerza impulsora. A estas restricciones se considera la resistencia aerodinámica, cuya magnitud depende de la velocidad relativa entre el cuerpo y el aire así como de su geometría y posición. Por ello, un corredor erguido tendrá una resistencia diferente a un animal cuadrúpedo o a un cuerpo de forma más compacta. Asimismo, el viento no siempre actúa en la dirección de la carrera, sus componentes longitudinales modifican la interacción aerodinámica y, por ende, el movimiento resultante. Cuando nos acercamos a velocidades cercanas al sonido aparecen efectos de compresibilidad del aire que hacen variar el valor del arrastre aerodinámico \cite{anderson2017,hoerner1965}.
+
+Tradicionalmente se han utilizado modelos simplificados del movimiento de un corredor, asumiendo fuerzas de propulsión constantes, una resistencia aerodinámica definida mediante coeficientes constantes y despreciando el efecto del viento. Esto permite obtener soluciones analíticas y realizar estimaciones iniciales, pero presentan limitaciones cuando se desea describir simultáneamente el cambio entre un régimen limitado por la tracción y otro limitado por la potencia, la pérdida progresiva de rendimiento por fatiga y la influencia del aire con distintas direcciones \cite{keller1973,mureika2001,pugh1971}. Para representar fenómenos más complejos también se utilizan modelos biomecánicos multicuerpo y métodos basados en Dinámica de Fluidos Computacional \cite{anderson2017,hoerner1965}, pero pueden requerir un uso intensivo de recursos computacionales. Como alternativa, la integración numérica de sistemas de ecuaciones diferenciales ordinarias permite estudiar la evolución temporal del movimiento incorporando las principales restricciones físicas, con un costo computacional reducido.
+
+En el presente proyecto se desarrolla un modelo computacional para caracterizar y comparar el movimiento de doce sujetos, conformados por cuatro casos reales (dos atletas y dos animales) y ocho personajes ficticios. Se consideran aspectos relevantes tales como la limitación de la fuerza impulsora por la fricción del cuerpo con el suelo, la resistencia aerodinámica que depende de la geometría y posición del cuerpo, el efecto del viento (magnitud y dirección ), la disminución de la potencia disponible debido a la fatiga del atleta y su comportamiento a velocidades cercanas y equivalentes
+a Mach 1, donde aparecen efectos importantes de
+compresibilidad del aire. \cite{pugh1971,dapena1987,skiba2012,anderson2017}. Consideramos dos tipos de limitaciones: la necesaria para superar la resistencia aerodinámica y la necesaria para transmitir el impulso al suelo manteniendo la adherencia. Para resolverlo se implementó un entorno computacional híbrido, con un núcleo desarrollado en Fortran y conectado con Python mediante F2PY, lenguaje utilizado para organizar los datos, ejecutar las simulaciones, realizar los análisis y generar las gráficas. El objetivo principal es determinar cómo influyen la geometría corporal, la magnitud y dirección del viento, la fatiga en el tiempo de recorrido, la aceleración y la velocidad terminal de los sujetos estudiados. Asimismo, se busca estimar los requerimientos teóricos de potencia y el coeficiente de fricción mínimo necesarios para mantener una velocidad equivalente a Mach 1.
+
+\vspace{\baselineskip}
+% ---------------------------------------------%
+% --------------- MÉTODO COMPUTACIONAL ---------------------%
+\vspace{1.2em}
+\noindent{\large\textbf{2. MÉTODO COMPUTACIONAL}}
+\vspace{0.5em}
+
+Cada corredor es modelado como un cuerpo de masa ($m$) que se desplaza sobre una pista horizontal rectilínea, sometido a una fuerza propulsora ($F_{\mathrm{prop}}$) y a la resistencia aerodinámica ($F_{\mathrm{res},x}$) con un aire a $20\,^\circ\mathrm{C}$ y al nivel del mar ($\rho = 1.204\ \mathrm{kg/m^3}$, $g = 9.81\ \mathrm{m/s^2}$ y $c_s = 343.0\ \mathrm{m/s}$). La evolución del sistema es dado por el vector de estado $\mathbf{y}(t) = [x(t),\, v(t),\, W'(t)]^T$, donde ($x$) es la posición, ($v$) la velocidad longitudinal y ($W'$) la reserva energética anaeróbica disponible \cite{keller1973,skiba2012}. Para evitar la indeterminación de $P/v \to \infty$ al partir del reposo ($v = 0$), y representar el límite de adherencia con el suelo, se introduce una velocidad de suavizado $v_0 = 10^{-3}\ \mathrm{m/s}$ y se define la fuerza propulsora como el mínimo entre la tracción estática máxima y la rama de potencia:
+\begin{equation}
+F_{\mathrm{prop}}(v,t)=
+\min\left(\mu mg,\frac{P(t)}{v+v_0}\right),
+\label{eq:propulsion}
+\end{equation}
+donde ($\mu$) es el coeficiente de fricción estática suelo-sujeto. Esta formula define dos regímenes dinámicos: uno inicial limitado por la tracción disponible ($\mu m g$) y otro a mayores velocidades dominado por la potencia mecánica, cuya transición ocurre en \cite{keller1973,mureika2001}:
+\begin{equation}
+v_{\mathrm{cambio}}(t)=
+\frac{P(t)}{\mu mg}-v_0.
+\label{eq:vcambio}
+\end{equation}
+
+Para representar la disminución de la capacidad de esfuerzo, se incorporó un modelo de potencia crítica, donde ($P_0$) es la potencia mecánica inicial y ($P_{\mathrm{cp}}$) la potencia crítica sostenible a largo plazo. La diferencia entre ambas genera una reserva energética finita ($W'_0$) que evoluciona según:
+\begin{equation}
+\frac{dW'}{dt}=-(P-P_{\mathrm{cp}}).
+\label{eq:reserva}
+\end{equation}
+
+Asumiendo que la potencia decae proporcionalmente a la reserva restante, $P(t) = P_{\mathrm{cp}} + (P_0 - P_{\mathrm{cp}})\,W'(t)/W'_0$, la solución analítica corresponde a un decaimiento exponencial, donde ($\tau_P$) es la constante temporal de fatiga \cite{morton2006,skiba2012}.
+\begin{equation}
+W'(t) = W'_0\,e^{-t/\tau_P}, \qquad
+P(t) = P_{\mathrm{cp}} + (P_0 - P_{\mathrm{cp}})\,e^{-t/\tau_P}, \qquad
+\tau_P = \frac{W'_0}{P_0 - P_{\mathrm{cp}}}.
+\label{eq:fatiga}
+\end{equation}
+
+Para cuantificar el desgaste se definen la fracción de reserva consumida ($\Phi$) y la pérdida de fuerza propulsora en el régimen limitado por potencia ($F_{\mathrm{fat}}$), la cual es una métrica y no una fuerza adicional en la ecuación de movimiento.
+\begin{equation}
+\Phi(t)=1-\frac{W'(t)}{W'_0}, \qquad
+F_{\mathrm{fat}}(v,t)=
+\frac{P_0-P(t)}{v+v_0}.
+\label{eq:desgaste}
+\end{equation}
+
+En los cuatro sujetos reales se aplicaron los parámetros calibrados, en contraste, para los personajes ficticios en su escenario canónico (sin fatiga) se fijó $P_{\mathrm{cp}} = P_0$ ($P(t) = P_0$, $dW'/dt = 0$), evaluando además un escenario hipotético con fatiga para analizar su impacto en el desempeño de la velocidad \cite{skiba2012,morton2006}. 
+
+%----------------------------
+La resistencia aerodinámica depende de la geometría, postura y velocidad del aire respecto al corredor. Para un viento horizontal de magnitud ($w$) y ángulo ($\theta$) respecto al eje de avance ($\theta = 0$ a favor, $\theta = \pi$ en contra, $\theta = \pi/2$ cruzado), el vector de velocidad relativa en dos dimensiones es $\vec{v}_{\mathrm{rel}} = (v - w\cos\theta,\, -w\sin\theta)$, cuya magnitud es:
+\begin{equation}
+|\vec{v}_{\mathrm{rel}}| = \sqrt{(v - w\cos\theta)^2 + (w\sin\theta)^2}.
+\label{eq:vrel}
+\end{equation}
+
+A partir de esta magnitud se define el número de Mach relativo $M_{\mathrm{rel}} = |\vec{v}_{\mathrm{rel}}| / c_s$ \cite{anderson2017,hoerner1965}, que modula el coeficiente de arrastre base ($C_{d,0}$) mediante el factor de corrección $f(M_{\mathrm{rel}})$:
+\begin{equation}
+M_{\mathrm{rel}} = \frac{|\vec{v}_{\mathrm{rel}}|}{c_s}, \qquad C_{d,\mathrm{eff}} = C_{d,0}\,f(M_{\mathrm{rel}}).
+\label{eq:mach_cd}
+\end{equation}
+
+%-*------------------------
+Para $M_{\mathrm{rel}} < 0.70$, se toma $f(M)=1$; en la región transónica ($0.70 \leq M_{\mathrm{rel}} < 1.30$) el factor se interpola linealmente por tramos (alcanzando $1.18$ en Mach~1 y un máximo de $1.22$ en Mach~$1.05$) y se satura en $1.15$ para los $M_{\mathrm{rel}} \geq 1.30$ \cite{anderson2017,hoerner1965}. El área frontal proyectada ($A$) se mantiene constante por una simulación según la morfología del sujeto (relación de Du~Bois para humanos, tipo Meeh para cuadrúpedos, similitud geométrica $\propto h^2$ para bípedos y área circular equivalente para Sonic esférico), resumiendo el efecto geométrico en $C_{d,0}A$ \cite{dubois1916,meeh1879}. Con el coeficiente efectivo ($C_{d,\mathrm{eff}}$), las componentes longitudinal y transversal del arrastre son:
+\begin{equation}
+F_{\mathrm{res},x} = \tfrac{1}{2} C_{d,\mathrm{eff}}\, \rho A\, |\vec v_{\mathrm{rel}}|\,(v - w\cos\theta), \qquad
+F_{\mathrm{res},y} = \tfrac{1}{2} C_{d,\mathrm{eff}}\, \rho A\, |\vec v_{\mathrm{rel}}|\,(-w\sin\theta).
+\label{eq:fres}
+\end{equation}
+donde ($F_{\mathrm{res},x}$) actúa sobre la aceleración de avance y ($F_{\mathrm{res},y}$) representa el empuje lateral por viento cruzado para verificar que no supere el límite de fricción. Combinando estas expresiones con la segunda ley de Newton y la evolución de la reserva energética, se obtiene el sistema acoplado de tres EDO de primer orden, con condiciones iniciales $x(0)=0$, $v(0)=0$ y $W'(0)=W'_0$. El acoplamiento se produce porque $W'(t)$ determina la potencia disponible, la cual modula ($F_{\mathrm{prop}}$) y la aceleración en cada instante \cite{keller1973,mureika2001,skiba2012}.
+\begin{equation}
+\frac{dx}{dt} = v, \qquad
+\frac{dv}{dt} = \frac{F_{\mathrm{prop}}(v,t) - F_{\mathrm{res},x}(v,w,\theta)}{m}, \qquad
+\frac{dW'}{dt} = -\bigl(P(t) - P_{\mathrm{cp}}\bigr),
+\label{eq:edos}
+\end{equation}
+
+%--------------------------------------
+Se estudian doce sujetos, cuatro reales (Usain Bolt, Florence Griffith-Joyner, guepardo y berrendo) y ocho ficticios (Flash, Sonic, Dash~Parr, Chuck, Quicksilver, A-Train, XLR8 y Correcaminos). Los parámetros ($m$, $h$, $C_{d,0}$, $A$, $P_0$, $P_{\mathrm{cp}}$, $\tau_P$, $\mu$ y velocidad canónica) se centralizaron en \texttt{sujetos\_parametros.csv} a través de \texttt{datos.py} y \texttt{simulacion\_base.py}, eliminando la duplicación de funciones, mientras que el atributo \texttt{SAVE} en los arreglos de trayectoria de calibración previno desbordamientos. Los casos reales se calibraron frente a referencias de distancias, mientras que los ficticios dependen de la interpretación canónica elegida, construyendo estimaciones del modelo en sí. El área frontal ($A$) y el factor combinado ($C_{d,0}A$) se estimaron según la morfología del sujeto en la {\bf Tabla~\ref{tab:area_frontal}}.
+
+\vspace{4pt}
+\begin{center}
+\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:area_frontal}
+\noindent\footnotesize\textbf{Tabla \thetable.} Clasificación de la ecuación del área frontal dependiente de la morfología.
+\vspace{4pt}
+
+\scriptsize
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} c c @{}}
+\hline\hline
+\qquad \qquad \qquad \qquad \textbf{Morfología} & \textbf{Expresión de área frontal $A$} \\
+\hline
+\qquad \qquad \qquad \qquad  Humanos / humanoides & $A = k_p\,(0.007184\, m^{0.425} h_{\mathrm{cm}}^{0.725})$ con factor postural $k_p$  \\
+\qquad \qquad \qquad \qquad  Cuadrúpedos & $A = k_Q k_M\, m^{2/3}$ con $k_Q = 0.125$ y $k_M = 0.10$  \\
+\qquad \qquad \qquad \qquad  Bípedos no humanos & $A = \phi_B h^2$ con $\phi_B = 0.15$ (similitud geométrica) \\
+\qquad \qquad \qquad \qquad  Esférica (Sonic) & $A = \tfrac{1}{2}\pi\,(R_{\mathrm{vol}}^2 + R_h^2)$, $R_{\mathrm{vol}}$ de volumen ($\rho_b = 1000\text{ kg/m}^3$), $R_h = h/3$ \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+\vspace{4}
+
+%--------------------------------------
+Dado que el sistema diferencial (Ec.9) no admite una solución analítica general, se integra numéricamente con paso temporal fijo ($\Delta t$), usualmente $\Delta t = 0.01\text{ s}$), mediante dos esquemas. El método de Euler, $\mathbf{y}_{n+1} = \mathbf{y}_n + \Delta t\,\mathbf{f}(t_n,\mathbf{y}_n)$, con error global $\mathcal{O}(\Delta t)$, se emplea como referencia para verificar la convergencia \cite{heath2018,press2007}. Como integrador principal se utiliza el método clásico de Runge--Kutta de cuarto orden (RK4), que evalúa cuatro pendientes intermedias por intervalo y alcanza un error global $\mathcal{O}(\Delta t^4)$ en regiones suaves \cite{press2007,heath2018,scherer2026}.
+\begin{align}
+\mathbf{k}_1 &= \mathbf{f}(t_n,\mathbf{y}_n), &
+\mathbf{k}_2 &= \mathbf{f}\!\left(t_n+\tfrac{\Delta t}{2},\,\mathbf{y}_n+\tfrac{\Delta t}{2}\mathbf{k}_1\right), \nonumber\\
+\mathbf{k}_3 &= \mathbf{f}\!\left(t_n+\tfrac{\Delta t}{2},\,\mathbf{y}_n+\tfrac{\Delta t}{2}\mathbf{k}_2\right), &
+\mathbf{k}_4 &= \mathbf{f}(t_n+\Delta t,\,\mathbf{y}_n+\Delta t\,\mathbf{k}_3), \nonumber\\ 
+\mathbf{y}_{n+1} &= \mathbf{y}_n + \frac{\Delta t}{6}\left(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3 + \mathbf{k}_4\right). & &
+\label{eq:rk4}
+\end{align}
+
+Debido a los cambios del régimen en la fuerza propulsora y el arrastre transónico, el orden efectivo se valida mediante un refinamiento de malla. En cada iteración se comprueba la finitud numérica de las variables de estado mediante \texttt{ieee\_is\_finite}, empleando criterios de tolerancia de precisión de máquina en lugar de comparaciones exactas en punto flotante para evitar ambigüedades numéricas \cite{heath2018,chapman2018}. Finalmente, como el cruce de la meta ($x_{\mathrm{meta}}$) ocurre entre dos nodos discretos ($x_n < x_{\mathrm{meta}} \le x_{n+1}$), la subrutina \texttt{instante\_distancia} determina el tiempo exacto de llegada por interpolación lineal, obteniendo de igual forma ($v_{\mathrm{meta}}$) y ($W'_{\mathrm{meta}}$).
+
+%--------------------------------------
+Para resolver problemas a partir de un intervalo $[a,b]$ con cambio de signo, se implementó una rutina general de bisección (\texttt{biseccion\_raiz}) que evalúa iterativamente el punto medio y conserva el subintervalo correspondiente hasta alcanzar tolerancias de entre $10^{-8}$ y $10^{-3}$. Este procedimiento se empleó en tres tareas: (i) hallar la velocidad terminal teórica ($v_{\mathrm{term}}$) como raíz del equilibrio de fuerzas, con tolerancia $10^{-8}\text{ m/s}$;
+\begin{equation}
+G(v) = F_{\mathrm{prop}}(v,P_{\mathrm{cp}}) - F_{\mathrm{res},x}(v,w,\theta) = 0,
+\label{eq:biseccion_terminal}
+\end{equation}
+(ii) calibrar en dos pasadas los parámetros de potencia ($P_0$ y $P_{\mathrm{cp}}$) de los cuatro corredores reales frente a marcas de referencia sin búsqueda manual; y (iii) estimar la potencia mínima requerida para sostener Mach~1.
+
+%--------------------------------------
+Para analizar la velocidad del sonido ($v_s = c_s = 343\ \mathrm{m/s}$), el factor transónico $f(1.0) = 1.18$ amplifica el coeficiente de arrastre a $C_{d,1} = 1.18\,C_{d,0}$. En ausencia de viento, las estimaciones analíticas de la potencia crítica para compensar el arrastre, el coeficiente de fricción mínimo sin deslizamiento y la velocidad máxima limitada por tracción son:
+\begin{equation}
+P_{\mathrm{crit}} \approx \frac{1}{2} C_{d,1}\,\rho A\, v_s^3, \qquad
+\mu_{\mathrm{crit}} = \frac{C_{d,1}\,\rho A\, v_s^2}{2 m g}, \qquad
+v_{\max,\mathrm{trac}} = \sqrt{\frac{2\mu m g}{\rho\, C_{d,1} A}}.
+\label{eq:mach1}
+\end{equation}
+
+Estas expresiones separan el requisito de potencia para vencer el arrastre del requisito de fricción para transmitir la fuerza al suelo, siendo referencia complementaria a las simulaciones realizadas. Por otro lado, las simulaciones se estructuraron en cuatro principales (geometría mediante $C_{d,0}A$, viento en calma y a $5\ \mathrm{m/s}$, fatiga en escenarios reales e hipotéticos, y requerimientos en Mach~1), usando un paso base de $\Delta t = 0.01\ \mathrm{s}$ y distancias de $100$, $200$, $400$, $500$ y $1000\ \mathrm{m}$. La convergencia de Euler y RK4 se evaluó refinando el paso temporal (incluyendo $\Delta t \in \{0.1,\, 0.05,\, 0.025,\, 0.0125\}\ $) y calculando el orden, donde $E(\Delta t)$ es el error asociado al paso $\Delta t$ \cite{heath2018,press2007,landau2024}.
+\begin{equation}
+p = \frac{\ln\!\left[E(\Delta t_1)/E(\Delta t_2)\right]}{\ln\!\left(\Delta t_1/\Delta t_2\right)}.
+\label{eq:orden}
+\end{equation}
+
+%--------------------------------------
+El trabajo se estructuró en trece fases modulares (desde la preparación de datos hasta las simulaciones, convergencia y verificación \texttt{PASS/FAIL}) mediante una arquitectura híbrida Fortran--Python. El núcleo numérico se programó en \texttt{modulo\_dinamica.f90} en doble precisión IEEE~754 para ejecutar eficientemente las funciones físicas, Euler, RK4, bisección e interpolación, evitando cuellos de botella. Para asegurar compatibilidad con F2PY, un preprocesamiento sustituye \texttt{real(dp)} por \texttt{real(8)} antes de compilar con \texttt{gfortran} y Meson; además, los arreglos de trayectoria usan \texttt{SAVE} para prevenir desbordamientos de pila. Python coordina el flujo de alto nivel (\texttt{datos.py}, \texttt{simulacion\_base.py}, \texttt{calibracion.py}) para validar el CSV y generar resultados. En la Fase~7, dos pasadas de bisección acopladas a RK4 permitieron calibrar los parámetros de potencia de los cuatro sujetos reales frente a sus respectivas marcas de referencia. El procedimiento ajustó ($P_0$) y ($P_{\mathrm{cp}}$) para reproducir las condiciones experimentales establecidas, cuyos resultados se presentan en la {\bf Tabla~\ref{tab:calibracion}}.
+
+\vspace{\baselineskip}
+% ---------------------------------------------%
+% --------------- RESULTADOS ---------------------%
+\vspace{1.2em}
+\noindent{\large\textbf{3. RESULTADOS}}
+\vspace{0.5em}
+
+\noindent\textbf{• Calibración de los sujetos reales}
+
+La {\bf Tabla~\ref{tab:calibracion}} presenta los parámetros obtenidos por bisección y el error frente a cada marca de referencia. En los cuatro casos el error fue inferior al orden de $10^{-3}$, en las unidades correspondiente.
+
+\begin{center}
+\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:calibracion}
+\noindent\footnotesize\textbf{Tabla \thetable.} Parámetros de potencia calibrados y error de validación frente a las marcas de referencia.
+\vspace{3pt}
+
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} l c c c c c @{}}
+\hline\hline
+\textbf{Sujeto} & $P_0$ [W] & $P_{\mathrm{cp}}$ [W] & $\tau_P$ [s] & \textbf{Métrica simulada} & \textbf{Error} \\
+\hline
+Usain Bolt & 1625.8 & 894.2 & 20.50 & $t_{100}=9.580\,\mathrm{s}$ & $0.0002\,\mathrm{s}$ \\
+Florence Joyner & 794.3 & 436.9 & 30.77 & $t_{100}=10.490\,\mathrm{s}$ & $0.0001\,\mathrm{s}$ \\
+Guepardo & 15911.8 & 3978.0 & 1.01 & $v(3\,\mathrm{s})=27.78\,\mathrm{m/s}$ & $0.0001\,\mathrm{m/s}$ \\
+Berrendo & 623.3 & 437.6 & 171.38 & $v_{\max}=24.58\,\mathrm{m/s}$ & $0.0001\,\mathrm{m/s}$ \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+\vspace{0.8em}
+\noindent\textbf{• Simulación 1: efecto de la geometría y la postura}
+
+Para aislar el factor de forma ($C_dA$) se simularon tres geometrías con parámetros dinámicos idénticos. La {\bf Tabla~\ref{tab:forma}} y la {\bf Figura~\ref{fig:sim1}} muestran el cambio en $100\text{ m}$ y el espacio de fases $v(x)$ hasta $500\text{ m}$. En los primeros instantes, las tres configuraciones
+presentan la misma aceleración inicial,
+$a_0=\mu g\approx10.79\,\mathrm{m/s^2}$. A medida que
+aumenta la velocidad, las trayectorias comienzan a
+diferenciarse, como se observa en la Figura~\ref{fig:sim1}. La forma esférica alcanza $v_{\mathrm{term}}=27.42\text{ m/s}$ y cruza los $100\text{ m}$ en $7.4643\text{ s}$, mientras que la postura erguida queda limitada a $v_{\mathrm{term}}=15.13\text{ m/s}$ y tarda $8.0921\text{ s}$. 
+
+\noindent\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:forma}
+\noindent\footnotesize\textbf{Tabla \thetable.} Resultados cinemáticos según el factor de forma $C_dA$ a parámetros dinámicos constantes.
+\vspace{3pt}
+
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} l c c c c @{}}
+\hline\hline
+\textbf{Geometría} & $C_dA$ [$\mathrm{m}^2$] & $t_{100}$ [s] & $v_{\max}$ [m/s] & $v_{\mathrm{term}}$ [m/s] \\
+\hline
+Esférica (Sonic) & 0.1128 & 7.4643 & 19.50 & 27.42 \\
+Aerodinámica (Flash) & 0.2700 & 7.6419 & 18.41 & 20.50 \\
+Erguida (Bolt) & 0.6710 & 8.0921 & 16.14 & 15.13 \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\vspace{\baselineskip}
+\vspace{-5pt}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{simulacion1_forma.png}
+    \caption{Tres geometrías con masa y potencia constantes. (a) Posición $x(t)$, (b) velocidad $v(t)$, (c) aceleración $a(t)$ en $100\text{ m}$; (d) espacio de fases $v(x)$ hasta $500\text{ m}$ con las velocidades terminales teóricas.}
+    \label{fig:sim1}
+\end{figure}
+
+\noindent\textbf{• Simulación 2: viento en 72 escenarios y viento cruzado}
+
+La {\bf Tabla~\ref{tab:sim2}} resume los casos más representativos de las $72$ simulaciones y la {\bf Figura~\ref{fig:sim2}} muestra el comportamiento en $100\text{ m}$. En los atletas el efecto es asimétrico: Usain Bolt mejora $0.448\text{ s}$ a favor y empeora $0.779\text{ s}$ en contra. En $1000\text{ m}$ con viento en contra, Bolt y Joyner no cruzan dentro de $400\text{ s}$. En los ficticios las variaciones temporales fueron menores que en los reales {\bf (Tabla~\ref{tab:sim2})}. El barrido angular evidenció que el viento cruzado reduce ligeramente $v_{\mathrm{term}}$ e incrementa $t_{100}$. Los 12 sujetos cumplieron el no deslizamiento lateral para todo $\theta\in[0,\pi]$.
+
+\begin{center}
+\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:sim2}
+\noindent\footnotesize\textbf{Tabla \thetable.} Tiempos de llegada para sujetos representativos con $w=5\,\mathrm{m/s}$ a favor, en contra y nulo.
+\vspace{3pt}
+
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} l c c c c @{}}
+\hline\hline
+\textbf{Sujeto} & \textbf{Dist. [m]} & $t_{\mathrm{favor}}$ [s] & $t_{\mathrm{nulo}}$ [s] & $t_{\mathrm{contra}}$ [s] \\
+\hline
+Usain Bolt & 100 & 8.0769 & 8.5244 & 9.3036 \\
+Usain Bolt & 1000 & 68.2945 & 108.7700 & No cruza ($>400\,\mathrm{s}$) \\
+Florence Joyner & 100 & 8.0858 & 8.6227 & 9.5742 \\
+Florence Joyner & 1000 & 72.1056 & 126.6812 & No cruza ($>400\,\mathrm{s}$) \\
+Guepardo & 100 & 5.7839 & 5.8273 & 5.8878 \\
+Berrendo & 1000 & 32.3603 & 33.5600 & 35.0597 \\
+\hline
+Flash & 100 & 2.2362 & 2.2448 & 2.2549 \\
+Sonic & 1000 & 11.7841 & 12.1111 & 12.4773 \\
+XLR8 & 100 & 4.2410 & 4.2646 & 4.2912 \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{simulacion2_viento.png}
+    \caption{(a) tiempos $t_{100}$ sin viento; (b) comparación de viento a favor, nulo y en contra con $w=5\text{ m/s}$; (c) variación angular $t_{100}(\theta)$; (d) velocidad terminal $v_{\mathrm{term}}(\theta)$ en el barrido de viento cruzado.}
+    \label{fig:sim2}
+\end{figure}
+
+
+\noindent\textbf{• Simulación 3: fatiga y fisiología humana en personajes ficticios}
+
+Se contrastó el Caso~A (sin fatiga, $P_{\mathrm{cp}}=P_0$) con el Caso~B (con fatiga) en los sujetos reales {\bf (Tabla~\ref{tab:sim3_combinada} y Figura.~\ref{fig:sim3})}. La penalización porcentual representa el incremento del tiempo de llegada respecto al escenario sin fatiga. Como se observa en la {\bf Tabla~\ref{tab:sim3_combinada}}, esta penalización aumenta con la distancia recorrida, alcanzando $111.47\%$ en Florence Joyner y $90.51\%$ en Usain Bolt para los $1000\,\mathrm{m}$.
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\refstepcounter{table}
+\label{tab:sim3_combinada}
+\noindent\footnotesize\textbf{Tabla \thetable.} Impacto de la fatiga en corredores reales y respuesta de personajes ficticios en $100\,\mathrm{m}$ bajo fisiología humana promedio.
+\vspace{4pt}
+
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l c c c c c @{\hspace{6pt}}|@{\hspace{6pt}} l c c c c c @{}}
+\hline\hline
+\textbf{Sujeto} & \textbf{Dist.} & $t_A$ [s] & $t_B$ [s] & $\Delta t$ [s] & \textbf{Penal.} & \textbf{Sujeto} & \textbf{Dist.} & $t_A$ [s] & $t_B$ [s] & $\Delta t$ [s] & \textbf{Penal.} \\
+\hline
+Usain Bolt & 100 & 8.1488 & 8.5244 & +0.3757 & +4.61\% & Berrendo & 100 & 6.3076 & 6.3417 & +0.0341 & +0.54\% \\
+Usain Bolt & 200 & 13.8541 & 15.0555 & +1.2014 & +8.67\% & Berrendo & 200 & 10.1122 & 10.2007 & +0.0885 & +0.88\% \\
+Usain Bolt & 400 & 24.7363 & 29.4490 & +4.7126 & +19.05\% & Berrendo & 400 & 16.4424 & 16.6825 & +0.2400 & +1.46\% \\
+Usain Bolt & 1000 & 57.0945 & 108.7700 & +51.6755 & +90.51\% & Berrendo & 1000 & 32.5405 & 33.5600 & +1.0195 & +3.13\% \\
+\cline{1-6}\cline{7-12}
+Florence Joyner & 100 & 8.2330 & 8.6227 & +0.3898 & +4.73\% & \textbf{Personaje} & \textbf{Dist.} & $t_{\mathrm{Can}}$ [s] & $t_{\mathrm{Hum}}$ [s] & $v_{\max,\mathrm{Can}}$ & $v_{\max,\mathrm{Hum}}$ \\
+\cline{7-12}
+Florence Joyner & 200 & 14.1634 & 15.4597 & +1.2964 & +9.15\% & Flash & 100 & 2.2448 & 2.2448 & 86.06 & 86.06 \\
+Florence Joyner & 400 & 25.6364 & 30.9827 & +5.3464 & +20.85\% & Sonic & 100 & 2.9509 & 2.9509 & 63.79 & 63.79 \\
+Florence Joyner & 1000 & 59.9039 & 126.6812 & +66.7773 & +111.47\% & Dash Parr & 100 & 3.1764 & 3.1764 & 58.13 & 58.13 \\
+\cline{1-6}
+Guepardo & 100 & 5.5540 & 5.8273 & +0.2734 & +4.92\% & Chuck & 100 & 3.3690 & 3.3690 & 53.69 & 53.69 \\
+Guepardo & 200 & 8.9077 & 9.6331 & +0.7254 & +8.14\% & Quicksilver & 100 & 2.4575 & 2.4575 & 76.56 & 76.56 \\
+Guepardo & 400 & 14.4999 & 16.5480 & +2.0481 & +14.12\% & A-Train & 100 & 3.1332 & 3.1332 & 55.98 & 55.98 \\
+Guepardo & 1000 & 28.7844 & 38.6643 & +9.8799 & +34.32\% & XLR8 & 100 & 4.2646 & 4.3336 & 34.51 & 33.43 \\
+ &  &  &  &  &  & Correcaminos & 100 & 3.0941 & 3.0941 & 62.71 & 62.71 \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{simulacion3_fatiga.png}
+    \caption{(a) decaimiento de la potencia $P(t)$; (b) fracción de reserva consumida $\Phi(t)$ en $400\text{ m}$; (c) fuerza perdida por fatiga $F_{\mathrm{fat}}(x)$; (d) incremento porcentual del tiempo según la distancia, para los cuatro sujetos reales.}
+    \label{fig:sim3}
+\end{figure}
+
+Tambien, se asignó fisiología humana promedio ($f_\infty=0.53$, $\tau_P=12.5\text{ s}$) a los ocho personajes ficticios {\bf (Tabla~\ref{tab:sim3_combinada} y Figura.~\ref{fig:sim3_fict})}. En $100\text{ m}$ los tiempos y velocidades máximas casi no cambian: Flash recorre los $100\,\mathrm{m}$ en $2.2448\,\mathrm{s}$,
+alcanzando una velocidad máxima de $86.06\,\mathrm{m/s}$
+en ambos escenarios, mientras que Sonic completa el
+recorrido en $2.9509\,\mathrm{s}$ a una velocidad máxima
+de $63.79\,\mathrm{m/s}$. Esto ocurre porque el recorrido dura menos de $3.5$ y está dominado por la fase de tracción estática. Los cinco personajes de mayor potencia (Flash, Sonic, Dash~Parr, Quicksilver y A-Train) no presentan ningún cambio ($\Delta t=0$) en ninguna distancia, ya que completan los $1000\text{ m}$ en menos de $16\text{ s}$. Solo XLR8 (menor potencia, $P_0=10.8\text{ kW}$) sufre retrasos ya desde los $100\text{ m}$ ($+1.62\%$ y $+8.76\%$) en $1000\text{ m}$, mientras que el Correcaminos ($+3.77\%$) y Chuck ($+1.59\%$) muestran penalización apreciable solo en $1000\text{ m}$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{simulacion3_ficticios_fatiga_humana.png}
+    \caption{Tiempos de llegada $t_{100}$ y velocidades máximas $v_{\max}$ en $100\text{ m}$ para los personajes ficticios, en su estado canónico y con fisiología humana promedio.}
+    \label{fig:sim3_fict}
+\end{figure}
+
+\noindent\textbf{• Simulación 4: umbrales físicos para alcanzar Mach~1}
+
+La {\bf Tabla~\ref{tab:sim4}} presenta ($P_{\mathrm{crit}}$), ($\mu_{\mathrm{crit}}$) y ($v_{\max,\mathrm{trac}}$) calculados con la Ec.~\eqref{eq:mach1}, además de la fricción y velocidad canónica de cada sujeto. Ningún sujeto cumplió $\mu\ge\mu_{\mathrm{crit}}$, resultando en velocidades máximas por tracción inferiores a $177\text{ m/s}$. Por ende, los personajes que superan Mach~1 (Flash, Sonic, Chuck, Quicksilver y A-Train) requieren propulsión independiente de la fricción estática. La {\bf Figura~\ref{fig:sim4}} sintetiza los requisitos para sostener $v_s = 343\text{ m/s}$ ($f(1.0) = 1.18$): el panel (a) muestra la potencia crítica analítica ($1.71$--$19.55\text{ MW}$); (b) compara ($\mu$) frente a ($\mu_{\mathrm{crit}}$), evidenciando adherencia terrestre insuficiente; (c) contrasta las velocidades canónicas de los ficticios con sus límites por tracción ($< 343\text{ m/s}$). El panel (d) presenta la comparación entre los valores analíticos de ($P_{\mathrm{crit}}$) y las estimaciones numéricas mediante bisección, incluyendo los casos en los que el límite de tracción impide obtener una raíz válida.
+
+\begin{center}
+\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:sim4}
+\noindent\footnotesize\textbf{Tabla \thetable.} {Comparación de la fatiga:
+tiempos de llegada de los sujetos reales en distintas
+distancias y de los personajes ficticios en $100\,\mathrm{m}$.}
+\vspace{3pt}
+
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} l c c c c c c @{}}
+\hline\hline
+\textbf{Sujeto} & $P_{\mathrm{crit}}$ [MW] & $\mu_{\mathrm{crit}}$ & $\mu$ & $v_{\max,\mathrm{trac}}$ & $v_{\mathrm{can}}$ [m/s] & ¿Requiere propulsión extra para alcanzar Mach 1? \\
+\hline
+Usain Bolt & 19.55 & 61.16 & 1.20 & 48.05 & 12.42 & No \\
+Florence Joyner & 14.19 & 73.98 & 1.20 & 43.68 & 10.86 & No \\
+Guepardo & 1.71 & 10.24 & 2.50 & 169.48 & 29.72 & No \\
+Berrendo & 1.71 & 9.75 & 2.00 & 155.37 & 26.81 & No \\
+\hline
+Flash & 4.62 & 15.95 & 4.20 & 176.02 & $2.99\times10^{8}$ & Sí \\
+Sonic & 3.30 & 28.04 & 2.50 & 102.42 & 1472.22 & Sí \\
+Dash Parr & 3.31 & 36.44 & 2.20 & 84.27 & 84.72 & No \\
+Chuck & 3.34 & 46.20 & 2.00 & 71.36 & 2527.78 & Sí \\
+Quicksilver & 6.94 & 27.49 & 3.60 & 124.13 & 3430.00 & Sí \\
+A-Train & 17.66 & 62.54 & 2.40 & 67.19 & 446.94 & Sí \\
+XLR8 & 4.13 & 18.87 & 3.20 & 141.24 & 222.22 & No \\
+Correcaminos & 1.73 & 13.86 & 2.20 & 136.65 & 123.06 & No \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{simulacion4_mach1.png}
+    \caption{(a) potencia crítica $P_{\mathrm{crit}}$ en escala logarítmica; (b) comparación entre ($\mu$) y ($\mu_{\mathrm{crit}}$) para los 12 sujetos; (c) velocidad canónica frente al límite por tracción en los personajes ficticios; (d) verificación numérica por bisección.}
+    \label{fig:sim4}
+\end{figure}
+
+\newpage
+\noindent\textbf{• Convergencia numérica}
+
+La {\bf Figura~\ref{fig:conv}} presenta la evolución del error absoluto de velocidad frente al paso temporal para los dos escenarios analíticos estudiados. En el caso sin arrastre, los errores de ambos métodos se mantienen próximos al límite de precisión de máquina. Para el arrastre cuadrático, se obtuvieron órdenes de convergencia de $p=1.00$ para Euler y $p\in[3.96,4.01]$ para RK4, como se resume en la {\bf Tabla~\ref{tab:convergencia}}. Los errores de velocidad de Bolt disminuyeron de $0.21$ a $0.026\,\mathrm{m/s}$ para Euler y de $1.70\times10^{-7}$ a $4.10\times10^{-11}\,\mathrm{m/s}$ para RK4 al pasar del paso más grueso al más fino.
+
+\begin{center}
+\begin{minipage}{\columnwidth}
+\refstepcounter{table}
+\label{tab:convergencia}
+\noindent\footnotesize\textbf{Tabla \thetable.} Órdenes de convergencia en el arrastre cuadrático y errores de velocidad de Usain Bolt para el paso más grueso y el más fino.
+\vspace{3pt}
+
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}} c c c c c @{}}
+\hline\hline
+\textbf{Método} & \textbf{Orden esp.} & \textbf{Orden obs.} & $E_v(0.1\,\mathrm{s})$ [m/s] & $E_v(0.0125\,\mathrm{s})$ [m/s] \\
+\hline
+Euler explícito & 1 & 1.00 & $0.21$ & $0.026$ \\
+Runge-Kutta 4 & 4 & 3.96--4.01 & $1.70\times10^{-7}$ & $4.10\times10^{-11}$ \\
+\hline\hline
+\end{tabular*}
+\end{minipage}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{convergencia_loglog.png}
+    \caption{Convergencia log-log del error absoluto mediante Euler y Runge-Kutta 4 sin resistencia y con arrastre cuadratico.}
+    \label{fig:conv}
+\end{figure}
+
+
+\vspace{\baselineskip}
+% ---------------------------------------------%
+% --------------- DISCUSION ---------------------%
+\vspace{1.5em}
+\noindent{\large\textbf{4. DISCUSIÓN}}
+\vspace{0.5em}
+
+Los resultados muestran que el desempeño de un corredor depende de la interacción entre su geometría corporal, potencia disponible y condiciones aerodinámicas. En la Simulación~1 {\bf (Figura~\ref{fig:sim1})}, la diferencia entre las velocidades terminales de las configuraciones esférica y erguida evidencia el rol del producto $C_dA$, es decir menor resistencia aerodinámica permite alcanzar velocidades superiores cuando la potencia es limitada, aunque estas diferencias son menos notorias al inicio, cuando predomina la tracción. Por otra parte, la Simulación~2 {\bf (Tabla~\ref{tab:sim2}} y {\bf Figura~\ref{fig:sim2})} indica que el impacto del viento depende de la relación entre su velocidad y la capacidad propulsora del sujeto. Mientras los atletas humanos sufren variaciones apreciables en sus tiempos, los personajes ficticios de alta potencia experimentan cambios proporcionalmente menores, pues la influencia relativa del arrastre disminuye frente a una propulsión mayor.
+
+Respecto al viento transversal, los resultados de la Simulación~2 muestran que las fuerzas laterales permanecen por debajo de la capacidad de fricción disponible para los doce sujetos {\bf (Figura~\ref{fig:sim2})}, por lo que esta componente no es una limitación dominante bajo las condiciones estudiadas. Además, los paneles (c) y (d) de la {\bf Figura~\ref{fig:sim2}} permiten ver cómo varían los tiempos de recorrido y las velocidades terminales con el ángulo del viento. Al aumentar la componente transversal de la velocidad entre el corredor y el aire, también aumenta la magnitud del arrastre aerodinámico, aunque no toda esta fuerza actúa en la dirección de avance. Por ello, el viento cruzado puede modificar el comportamiento del movimiento incluso cuando la componente lateral no supera la fricción disponible.
+
+En cuanto a la fatiga, la Simulación~3 {\bf (Tabla~\ref{tab:sim3_combinada}} y {\bf Figuras~\ref{fig:sim3} y \ref{fig:sim3_fict})} evidencia que su influencia aumenta con la duración del esfuerzo. Los corredores reales sufren mayores penalizaciones en distancias largas por la caída de potencia, mientras que los personajes ficticios completan los recorridos antes de experimentar pérdidas significativas gracias a su alta propulsión. Estas diferencias dependen de ($P_{\mathrm{cp}}$) y ($\tau_P$), que definen la potencia sostenible y la evolución de la reserva energética. Las curvas de potencia y reserva {\bf (Figura~\ref{fig:sim3}}, paneles (a) y (b)) vinculan el deterioro del rendimiento con el agotamiento de la capacidad de trabajo, mientras que ($F_{\mathrm{fat}}$) y el incremento porcentual del tiempo (paneles c y d) reflejan la menor propulsión resultante, concordando con los modelos de potencia crítica \cite{monod1965,morton2006,skiba2012}.
+
+La convergencia numérica {\bf (Tabla~\ref{tab:convergencia}} y {\bf Figura~\ref{fig:conv})} se comprobó refinando el paso temporal frente a soluciones analíticas sin arrastre ni fatiga y, con arrastre cuadrático. Sin arrastre ($C_{d,0}=0$), ambos métodos reproducen la solución analítica con errores del orden del ruido ($\sim 10^{-14}$-$10^{-13}\ \mathrm{m/s}$). Con arrastre cuadrático, se recuperaron los órdenes teóricos $p \approx 1$ para Euler y $p \approx 4$ para RK4. No obstante, la función $\min$ empleada en la fuerza propulsora (Ec.~\eqref{eq:propulsion}) presenta un cambio de rama en ($v_{\mathrm{cambio}}$) donde es continua pero no diferenciable ($C^0$). Esta discontinuidad en su derivada impide garantizar que el orden teórico de RK4 se mantenga al pasar dicho punto \cite{press2007,heath2018,scherer2026}.
+
+La Fase~13 ejecutó nueve pruebas automatizadas \texttt{PASS/FAIL}, todas aprobadas (9/9 \texttt{PASS}). Las primeras comprobaron la cinemática sin arrastre (error relativo $<10^{-5}$), el arrastre cuadrático ($<10^{-6}$), la coincidencia entre velocidad terminal por bisección y RK4 a tiempo largo ($<10^{-4}$), y los órdenes de convergencia con reducción monótona en el cambio de rama. También se verificaron las soluciones exponenciales de fatiga ($<10^{-6}$), el balance integral de $W'$ por trapecio ($<10^{-4}$) y el teorema trabajo--energía ($<10^{-4}$). Estos resultados respaldan la consistencia numérica, como muestran la {\bf Figura~\ref{fig:conv}} y la {\bf Tabla~\ref{tab:convergencia}}. Las pruebas restantes evaluaron el ordenamiento de velocidades terminales bajo viento ($v_{\mathrm{term,favor}} > v_{\mathrm{term,calma}} > v_{\mathrm{term,cruzado}} > v_{\mathrm{term,contra}}$) sin deslizamiento lateral, la reproducción de los objetivos calibrados en sujetos reales {\bf (Tabla~\ref{tab:calibracion})} y los umbrales de Mach~1 con $f(1.0)=1.18$. En la bisección para Mach~1, un margen $\mu = 1.2\,\mu_{\mathrm{crit}}$ convergió a $P_{\mathrm{crit}}$ (error $\sim 2.9\times 10^{-6}$), mientras que con $\mu = \mu_{\mathrm{crit}}$ exacto el redondeo volvió ambiguo el cambio de signo en Joyner, Flash, Dash~Parr y Chuck, arrojando valores cercanos a $2.5\,P_{\mathrm{crit}}$ en el extremo del intervalo que no se interpretaron como raíces válidas \cite{press2007,heath2018}.
+
+En general, las tendencias obtenidas son consistentes con el comportamiento esperado del modelo. Sin embargo, deben considerarse varias limitaciones metodológicas, como lo son las simulaciones de $100\ \mathrm{m}$ y $1000\ \mathrm{m}$ emplearon los parámetros base del CSV ($P_{\mathrm{cp}}=0$, explicando por qué Bolt y Joyner no completan $1000\ \mathrm{m}$ con viento en contra) en lugar de los calibrados. Dichos ajustes no son únicos ni propagan incertidumbres en ($A$) o ($C_{d,0}$); además, se asume una postura rígida sin cambios dinámicos de inclinación \cite{dapena1987,mureika2001}. Futuras mejoras podrán incluir variación aerodinámica con velocidad y postura, perfiles con $P_{\mathrm{cp}}>0$, análisis de incertidumbre y efectos térmicos supersónicos \cite{morton2006,skiba2012,anderson2017}.
+
+En respuesta a la pregunta central del proyecto, ninguno de los doce sujetos puede alcanzar y mantener Mach~1 mediante tracción terrestre bajo las condiciones del modelo. Como muestran la {\bf Tabla~\ref{tab:sim4}} y la {\bf Figura~\ref{fig:sim4}}, las velocidades máximas limitadas por tracción oscilan entre $43.68$ y $176.02\,\mathrm{m/s}$, mientras que sostener $343\,\mathrm{m/s}$ exige potencias críticas de megavatios y coeficientes de fricción muy superiores a los considerados. Esto demuestra que la potencia y la adherencia son restricciones independientes: disponer de alta potencia no garantiza transmitir la fuerza necesaria al suelo sin deslizarse. Por ende, superar Mach~1 en tierra requeriría propulsión independiente de la fricción estática o un sistema que incremente la fuerza normal.
+
+\vspace{\baselineskip}
+% ---------------------------------------------%
+% --------------- CONCLUSIÓN -------------------%
+\vspace{1.2em}
+\noindent{\large\textbf{5. CONCLUSIÓN}}
+\vspace{0.5em}
+
+La implementación del modelo híbrido (Fortran/Python) superó las nueve pruebas de verificación y permitió analizar el desempeño de los sujetos bajo distintos escenarios. Los resultados mostraron que la forma y postura influyen directamente en su rendimiento, pues una geometría compacta reduce el área de arrastre y permite mayores velocidades terminales cuando la potencia es limitada. Asimismo, la fatiga y el viento afectan significativamente a los corredores reales en distancias largas, mientras su impacto es menor en los personajes ficticios debido a su alta capacidad propulsora. La fatiga incrementa los tiempos en atletas humanos, aunque su efecto es reducido en distancias cortas donde predominan aceleración y tracción. El viento altera la resistencia según su dirección, sin provocar deslizamiento lateral bajo las condiciones evaluadas. Finalmente, ningún corredor puede alcanzar y mantener Mach~1 únicamente mediante fricción con el suelo, ya que exige potencias de megavatios y supera la adherencia disponible; por lo cual, los personajes supersónicos requieren sistemas de propulsión adicionales independientes del contacto terrestre.
+
+\vspace{\baselineskip}
+% ---------------------------------------------%
+% --------------- CONCLUSIÓN -------------------%
+\vspace{1.2em}
+\noindent{\large\textbf{6. USO DE HERRAMIENTAS DE IA}}
+\vspace{0.5em}
+
+Se empleó Gemini para la explicación detallada de conceptos y comandos nuevos, como el uso de \texttt{ieee\_is\_infinite}, \texttt{use, intrinsic} o la elaboración de gráficas más detalladas visualmente, además de revisar los errores de compilación que se tuvieron en el proceso. Se utilizó ChatGPT para la estructuración del código de verificación \texttt{PASS/FAIL} mediante bloques \texttt{try}, \texttt{except} y ciclos \texttt{for} de forma automatizada. Además, se hizo uso de Perplexity para la búsqueda y verificación de fuentes, así como para su correcto formato de citación en estilo APS.
+
+
+% ---------------------------------------------%
+% --------------- BIBLIOGRAFIA ---------------------%
+\bibliography{referencias.bib} 
+
+\end{document}
