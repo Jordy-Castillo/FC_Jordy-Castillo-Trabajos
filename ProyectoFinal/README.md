@@ -189,13 +189,23 @@ El proyecto permite estudiar diferentes aspectos del movimiento terrestre median
 
 ## Referencias
 
-1. Landau, R. H., Páez, M. J., & Bordeianu, C. C. *Computational Physics: Problem Solving with Python*. 4th ed., Wiley-VCH, 2024.
-2. Heath, M. T. *Scientific Computing: An Introductory Survey*. Revised 2nd ed., SIAM, 2018.
-3. Scherer, P. O. J. *Computational Physics I: Numerical Methods*. 4th ed., Springer, 2026.
-4. Press, W. H., et al. *Numerical Recipes in Fortran 90*. 2nd ed., Cambridge University Press, 1996.
-5. Pugh, L. G. C. E. “The influence of wind resistance in running and walking and the mechanical efficiency of work against horizontal or vertical forces.” *The Journal of Physiology*, 213, 255–276, 1971.
-6. Wilson, A. M., et al. “Locomotion dynamics of hunting in wild cheetahs.” *Nature*, 498, 185–189, 2013.
-7. Hoerner, S. F. *Fluid-Dynamic Drag*. 1965.
-8. Du Bois, D., & Du Bois, E. F. “A formula to estimate the approximate surface area if height and weight be known.” *Archives of Internal Medicine*, 17, 863–871, 1916.
-9. Meeh, M. “Oberflächenmessungen des menschlichen Körpers.” *Zeitschrift für Biologie*, 15, 425, 1879.
-10. Skiba, P. F., et al. “Modeling the expenditure and reconstitution of work capacity above critical power.” *Medicine & Science in Sports & Exercise*, 44, 1526–1532, 2012.
+1. Hill, A. V. The air-resistance to a runner. *Proceedings of the Royal Society of London. Series B*, **102**, 380–385 (1928). DOI: [10.1098/rspb.1928.0012](https://doi.org/10.1098/rspb.1928.0012)
+2. Keller, J. B. A theory of competitive running. *Physics Today*, **26**, 43–47 (1973). DOI: [10.1063/1.3128231](https://doi.org/10.1063/1.3128231)
+3. Pugh, L. G. C. E. The influence of wind resistance in running and walking and the mechanical efficiency of work against horizontal or vertical forces. *The Journal of Physiology*, **213**, 255–276 (1971). DOI: [10.1113/jphysiol.1971.sp009381](https://doi.org/10.1113/jphysiol.1971.sp009381)
+4. Mureika, J. R. A realistic quasi-physical model of the 100 m dash. *Canadian Journal of Physics*, **79**, 697–713 (2001). DOI: [10.1139/cjp-79-4-697](https://doi.org/10.1139/cjp-79-4-697)
+5. Wilson, A. M., Lowe, J. C., Roskilly, K., Hudson, P. E., Golabek, K. A., & McNutt, J. W. Locomotion dynamics of hunting in wild cheetahs. *Nature*, **498**, 185–189 (2013). DOI: [10.1038/nature12295](https://doi.org/10.1038/nature12295)
+6. Lindstedt, S. L., Hokanson, J. F., Wells, D. J., Swain, S. D., Hoppeler, H., & Navarro, V. Running energetics in the pronghorn antelope. *Nature*, **353**, 748–750 (1991). DOI: [10.1038/353748a0](https://doi.org/10.1038/353748a0)
+7. Monod, H., & Scherrer, J. The work capacity of a synergic muscular group. *Ergonomics*, **8**, 329–338 (1965). DOI: [10.1080/00140136508930810](https://doi.org/10.1080/00140136508930810)
+8. Morton, R. H. The critical power and related whole-body bioenergetic models. *European Journal of Applied Physiology*, **96**, 339–354 (2006). DOI: [10.1007/s00421-005-0088-2](https://doi.org/10.1007/s00421-005-0088-2)
+9. Skiba, P. F., Chidnok, W., Vanhatalo, A., & Jones, A. M. Modeling the expenditure and reconstitution of work capacity above critical power. *Medicine & Science in Sports & Exercise*, **44**, 1526–1532 (2012). DOI: [10.1249/MSS.0b013e3182517a80](https://doi.org/10.1249/MSS.0b013e3182517a80)
+10. Dapena, J., & Feltner, M. E. Effects of wind and altitude on the times of 100-meter sprint races. *International Journal of Sport Biomechanics*, **3**, 6–39 (1987). DOI: [10.1123/ijsb.3.1.6](https://doi.org/10.1123/ijsb.3.1.6)
+11. Du Bois, D., & Du Bois, E. F. A formula to estimate the approximate surface area if height and weight be known. *Archives of Internal Medicine*, **17**, 863–871 (1916).
+12. Meeh, K. Oberflächenmessungen des menschlichen Körpers. *Zeitschrift für Biologie*, **15**, 425–485 (1879).
+13. Anderson, J. D. *Fundamentals of Aerodynamics*. 6th ed., McGraw-Hill Education (2017).
+14. Press, W. H., Teukolsky, S. A., Vetterling, W. T., & Flannery, B. P. *Numerical Recipes: The Art of Scientific Computing*. 3rd ed., Cambridge University Press (2007).
+15. Press, W. H., Teukolsky, S. A., Vetterling, W. T., & Flannery, B. P. *Numerical Recipes in Fortran 90: The Art of Parallel Scientific Computing*. 2nd ed., Cambridge University Press (1996).
+16. Landau, R. H., Páez, M. J., & Bordeianu, C. C. *Computational Physics: Problem Solving with Python*. 4th ed., Wiley-VCH (2024).
+17. Heath, M. T. *Scientific Computing: An Introductory Survey*. Revised 2nd ed., SIAM (2018). DOI: [10.1137/1.9781611975581](https://doi.org/10.1137/1.9781611975581)
+18. Scherer, P. O. J. *Computational Physics I: Numerical Methods*. 4th ed., Springer (2026).
+19. Hoerner, S. F. *Fluid-Dynamic Drag: Practical Information on Aerodynamic Drag and Hydrodynamic Resistance*. Hoerner Fluid Dynamics (1965).
+20. Chapman, S. J. *Fortran for Scientists and Engineers*. 4th ed., McGraw-Hill Education (2018).
